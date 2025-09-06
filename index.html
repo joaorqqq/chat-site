@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Chat Público</title>
+<style>
+  body { font-family: Arial, sans-serif; }
+  #chat { border: 1px solid #ccc; height: 400px; overflow-y: auto; padding: 5px; margin-bottom: 10px; }
+  .mensagem { margin-bottom: 5px; }
+  .nome { font-weight: bold; margin-right: 5px; }
+  .imgMsg { max-width: 200px; display: block; margin-top: 2px; }
+</style>
+</head>
+<body>
+<h2>Chat Público</h2>
+<div id="chat"></div>
+<input id="msg" placeholder="Digite sua mensagem">
+<input id="file" type="file">
+<button onclick="enviar()">Enviar</button>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-analytics.js";
+import { getDatabase, ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
+import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-storage.js";
+
+// Configuração do seu Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyBq3ccYucr2op4LRhzWAd979OFSbTmYt7Q",
+  authDomain: "chatdb-3fc87.firebaseapp.com",
+  databaseURL: "https://chatdb-3fc87-default-rtdb.firebaseio.com",
+  projectId: "chatdb-3fc87",
+  storageBucket: "chatdb-3fc87.appspot.com",
+  messagingSenderId: "609547673897",
+  appId: "1:609547673897:web:f22dc5fd140d53e7d05738",
+  measurementId: "G-E5LVPY9MGB"
+};
+
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const db = getDatabase(app);
+const storage = getStorage(app);
+
+const chatBox = document.getElementById("chat");
+
+// Gerar nickname e cor aleatória para cada usuário
+const nickname = "User" + Math.floor(Math.random()*1000);
+const cor = "#" + Math.floor(Math.random()*16777215).toString(16);
+
+// Função enviar mensagem
+function enviar() {
+  const msgInput = document.getElementById("msg");
+  const fileInput = document.getElementById("file");
+  const texto = msgInput.value.trim();
+
+  if(fileInput.files[0]){
+    const arquivo = fileInput.files[0];
+    const imagemRef = sRef(storage, "chat_images/" + Date.now() + "_" + arquivo.name);
+    uploadBytes(imagemRef, arquivo).then(() => {
+      getDownloadURL(imagemRef).then((url) => {
+        push(ref(db, "chat"), { nome: nickname, cor: cor, img: url });
+      });
+    });
+  }
+
+  if(texto){
+    push(ref(db, "chat"), { nome: nickname, cor: cor, msg: texto });
+  }
+
+  msgInput.value = "";
+  fileInput.value = "";
+}
+
+// Ouvir mensagens em tempo real
+onChildAdded(ref(db, "chat"), snapshot => {
+  const data = snapshot.val();
+  const div = document.createElement("div");
+  div.className = "mensagem";
+
+  if(data.msg){
+    const spanNome = document.createElement("span");
+    spanNome.className = "nome";
+    spanNome.textContent = data.nome + ":";
+    spanNome.style.color = data.cor || "#000";
+    div.appendChild(spanNome);
+
+    const spanMsg = document.createElement("span");
+    spanMsg.textContent = " " + data.msg;
+    div.appendChild(spanMsg);
+  }
+
+  if(data.img){
+    const img = document.createElement("img");
+    img.src = data.img;
+    img.className = "imgMsg";
+    div.appendChild(img);
+
+    const spanNome = document.createElement("span");
+    spanNome.className = "nome";
+    spanNome.textContent = data.nome + ":";
+    spanNome.style.color = data.cor || "#000";
+    div.insertBefore(spanNome, img);
+  }
+
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+});
+</script>
+</body>
+</html>
